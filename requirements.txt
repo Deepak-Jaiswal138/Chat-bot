@@ -1,0 +1,35 @@
+# ─── Core AI Framework ───────────────────────────────────────────────────────
+langchain==0.2.16
+langchain-community==0.2.16
+langchain-openai==0.1.23
+langchain-google-genai==1.0.10
+langchain-huggingface==0.0.3
+langchain-chroma==0.1.3
+
+# ─── Vector Database ─────────────────────────────────────────────────────────
+chromadb==0.5.5
+
+# ─── Embedding Models ────────────────────────────────────────────────────────
+sentence-transformers==3.0.1     # Free local embeddings (all-MiniLM-L6-v2)
+
+# ─── Document Loaders ────────────────────────────────────────────────────────
+pypdf==4.3.1                     # PDF loading
+unstructured==0.15.0             # General document loading
+
+# ─── LLM Providers ───────────────────────────────────────────────────────────
+openai==1.40.0
+google-generativeai==0.7.2
+
+# ─── Web UI ──────────────────────────────────────────────────────────────────
+streamlit==1.37.0
+
+# ─── Utilities ───────────────────────────────────────────────────────────────
+python-dotenv==1.0.1             # Load .env files
+tiktoken==0.7.0                  # Token counting
+
+# ─── Jupyter Notebooks ───────────────────────────────────────────────────────
+jupyter==1.0.0
+ipykernel==6.29.5
+
+# ─── Testing ─────────────────────────────────────────────────────────────────
+pytest==8.3.2
