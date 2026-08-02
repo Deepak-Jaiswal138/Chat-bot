@@ -10,7 +10,7 @@ ChromaDB persists data to disk, so your indexed documents survive restarts.
 """
 
 from typing import List, Optional
-from langchain.schema import Document
+from langchain_core.documents import Document
 from langchain_chroma import Chroma
 
 from src.utils.config import config

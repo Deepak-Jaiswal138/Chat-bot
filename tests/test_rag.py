@@ -52,7 +52,7 @@ class TestChunking:
 
     def test_chunking_splits_long_text(self):
         """Long text should be split into multiple chunks."""
-        from langchain.schema import Document
+        from langchain_core.documents import Document
         from src.ingestion.splitter import split_documents
 
         long_text = "This is a test sentence. " * 100  # ~2500 chars
@@ -62,7 +62,7 @@ class TestChunking:
 
     def test_chunks_respect_size_limit(self):
         """Each chunk should not significantly exceed chunk_size."""
-        from langchain.schema import Document
+        from langchain_core.documents import Document
         from src.ingestion.splitter import split_documents
         from src.utils.config import config
 

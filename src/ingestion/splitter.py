@@ -20,8 +20,8 @@ Example with chunk_size=20, chunk_overlap=5:
 """
 
 from typing import List
-from langchain.schema import Document
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.utils.config import config
 

@@ -312,7 +312,7 @@ cd "Gen Ai Projects/Chat bot"
 ### Step 2: Create a Virtual Environment
 ```bash
 # Create virtual environment
-python -m venv venv
+python3 -m venv venv
 
 # Activate it — macOS/Linux:
 source venv/bin/activate
@@ -323,7 +323,7 @@ venv\Scripts\activate
 
 ### Step 3: Install Dependencies
 ```bash
-pip install -r requirements.txt
+pip3 install -r requirements.txt
 ```
 
 ### Step 4: Configure API Keys
@@ -346,7 +346,7 @@ LLM_PROVIDER=openai
 
 # Model names
 OPENAI_MODEL=gpt-4o-mini
-GEMINI_MODEL=gemini-1.5-flash
+GEMINI_MODEL=gemini-2.0-flash
 
 # Embedding model (free, no API key needed!)
 EMBEDDING_MODEL=all-MiniLM-L6-v2
@@ -415,6 +415,8 @@ You: quit
 streamlit run streamlit_app.py
 # Opens at http://localhost:8501
 ```
+
+![RAG Chatbot Web UI](screenshot.png)
 
 ---
 

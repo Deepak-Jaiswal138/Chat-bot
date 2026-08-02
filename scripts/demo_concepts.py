@@ -86,7 +86,7 @@ Why:  LLMs have limited context windows. Also, smaller targeted chunks
 How:  Split by paragraph → sentence → word (tries to preserve meaning)
     """)
 
-    from langchain.text_splitter import RecursiveCharacterTextSplitter
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
 
     sample_text = """Artificial intelligence (AI) is intelligence demonstrated by machines.
 Unlike natural intelligence displayed by animals, AI aims to create systems

@@ -5,18 +5,23 @@ CONCEPT: This is where RAG "magic" happens.
 
 The RAG pipeline:
   1. User asks a question
-  2. Question is embedded → vector
+  2. Question is embedded -> vector
   3. Vector DB finds most similar document chunks
   4. Chunks + Question are formatted into a prompt
   5. Prompt is sent to LLM
   6. LLM generates an answer GROUNDED in the retrieved chunks
 
-LangChain's RetrievalQA chain handles steps 3-6 for us!
+Uses pure LCEL (LangChain Expression Language) for langchain 1.x compatibility:
+  retriever | RunnablePassthrough | prompt | llm | StrOutputParser
 """
 
-from typing import Dict, Any
-from langchain.chains import RetrievalQA
-from langchain.prompts import PromptTemplate
+from typing import Dict, Any, List
+
+from langchain_core.runnables import RunnablePassthrough, RunnableParallel
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.documents import Document
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable
 from langchain_chroma import Chroma
 
 from src.llm.model import get_llm
@@ -24,39 +29,44 @@ from src.utils.config import config
 
 
 # ─── RAG Prompt Template ──────────────────────────────────────────────────────
-# This is the prompt sent to the LLM with retrieved context injected.
-# {context} = retrieved document chunks
+# {context} = retrieved document chunks formatted as text
 # {question} = user's question
-RAG_PROMPT_TEMPLATE = """You are a helpful assistant that answers questions based ONLY on the provided context.
+RAG_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
+    ("system", """You are a helpful assistant that answers questions based ONLY on the provided context.
 
 Context (retrieved from documents):
 {context}
-
-Question: {question}
 
 Instructions:
 - Answer based ONLY on the context above
 - If the context doesn't contain enough information, say "I don't have enough information to answer that based on the provided documents."
 - Be concise and accurate
-- Do NOT make up information
+- Do NOT make up information"""),
+    ("human", "{question}"),
+])
 
-Answer:"""
+
+def _format_docs(docs: List[Document]) -> str:
+    """Join retrieved document chunks into a single context string."""
+    return "\n\n".join(doc.page_content for doc in docs)
 
 
-def build_rag_chain(vectorstore: Chroma) -> RetrievalQA:
+def build_rag_chain(vectorstore: Chroma) -> Runnable:
     """
-    Build the complete RAG chain.
+    Build the complete RAG chain using pure LCEL (langchain 1.x).
 
-    Components:
-    - Retriever: searches ChromaDB for relevant chunks
-    - Prompt: template that formats question + context for the LLM
-    - LLM: generates the final answer
+    Architecture:
+        question
+            |
+            +--> retriever --> docs -------> format_docs --> context
+            |                                                    |
+            +----------------------------------------------------> prompt --> llm --> answer
 
     Args:
         vectorstore: Loaded ChromaDB vectorstore
 
     Returns:
-        Ready-to-use RAG chain
+        A Runnable that accepts {"question": str} and returns {"answer": str, "context": List[Document]}
     """
     print("\n🔗 Building RAG chain...")
 
@@ -65,57 +75,70 @@ def build_rag_chain(vectorstore: Chroma) -> RetrievalQA:
 
     # 2. Retriever — searches ChromaDB for relevant chunks
     retriever = vectorstore.as_retriever(
-        search_type="similarity",        # Use cosine/L2 similarity
-        search_kwargs={"k": config.RETRIEVAL_TOP_K},  # Return top K chunks
+        search_type="similarity",
+        search_kwargs={"k": config.RETRIEVAL_TOP_K},
     )
 
-    # 3. Prompt Template — structures the question + context for the LLM
-    prompt = PromptTemplate(
-        template=RAG_PROMPT_TEMPLATE,
-        input_variables=["context", "question"],
+    # 3. Build the LCEL chain
+    # RunnableParallel runs both branches at once and merges their outputs:
+    #   "context" branch: retrieve docs (kept raw for source extraction)
+    #   "question" branch: pass the question through unchanged
+    setup = RunnableParallel(
+        context=retriever,
+        question=RunnablePassthrough(),
     )
 
-    # 4. RetrievalQA chain — orchestrates retriever → prompt → LLM
-    chain = RetrievalQA.from_chain_type(
-        llm=llm,
-        chain_type="stuff",  # "stuff" = put all retrieved chunks into context
-        retriever=retriever,
-        return_source_documents=True,  # Return which chunks were used
-        chain_type_kwargs={"prompt": prompt},
+    # Full chain: setup -> prompt (formats context docs + question) -> llm -> parse
+    rag_chain = (
+        setup
+        | {
+            "answer": (
+                {
+                    "context": lambda x: _format_docs(x["context"]),
+                    "question": lambda x: x["question"],
+                }
+                | RAG_PROMPT_TEMPLATE
+                | llm
+                | StrOutputParser()
+            ),
+            "context": lambda x: x["context"],
+        }
     )
 
     print("✅ RAG chain ready!")
-    return chain
+    return rag_chain
 
 
-def ask_question(chain: RetrievalQA, question: str) -> Dict[str, Any]:
+def ask_question(chain: Runnable, question: str) -> Dict[str, Any]:
     """
     Ask a question using the RAG chain.
 
     Args:
-        chain: Built RAG chain
+        chain: Built RAG chain (Runnable)
         question: User's question string
 
     Returns:
-        Dict with 'answer' (str) and 'sources' (list of source filenames)
+        Dict with:
+          'answer'           — the LLM's response string
+          'sources'          — list of unique source filenames
+          'source_documents' — the raw retrieved Document objects
     """
     print(f"\n❓ Question: {question}")
     print("🔍 Retrieving relevant documents...")
 
-    # Run the chain — this does retrieval + LLM call
-    result = chain.invoke({"query": question})
+    result = chain.invoke(question)
 
-    # Extract sources from retrieved documents
+    # Extract unique sources from retrieved context documents
     sources = []
-    for doc in result.get("source_documents", []):
+    for doc in result.get("context", []):
         source = doc.metadata.get("source", "Unknown")
         page = doc.metadata.get("page", "")
-        source_str = f"{source}" + (f" (page {page+1})" if page != "" else "")
+        source_str = f"{source}" + (f" (page {page + 1})" if page != "" else "")
         if source_str not in sources:
             sources.append(source_str)
 
     return {
-        "answer": result["result"],
+        "answer": result["answer"],
         "sources": sources,
-        "source_documents": result.get("source_documents", []),
+        "source_documents": result.get("context", []),
     }
